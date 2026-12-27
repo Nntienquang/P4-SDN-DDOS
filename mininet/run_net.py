@@ -23,6 +23,10 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from common import load_yaml, load_json, save_json  # noqa: E402
 
 SRV_BACKLOG = int(os.environ.get("SRV_BACKLOG", "128"))
+# BMv2 mặc định format log cho MỌI bước xử lý gói (kể cả khi không in ra), mỗi
+# dòng đọc đồng hồ một lần. Trên máy ảo có clock_gettime chậm, switch nghẽn còn
+# ~140 gói/s (tắt log: ~870). Cần debug pipeline: BMV2_LOG_LEVEL=trace.
+BMV2_LOG_LEVEL = os.environ.get("BMV2_LOG_LEVEL", "off")
 P4_UTILS = os.environ.get("P4_UTILS", os.path.join(ROOT, "..", "tutorials", "utils"))
 sys.path.insert(0, P4_UTILS)
 
@@ -36,9 +40,21 @@ def build_net(p4info, bmv2_json, runtime_json):
 
     topo_spec = load_json(os.path.join(ROOT, "mininet", "topology.json"))
 
+    class QuietP4Switch(P4RuntimeSwitch):
+        """P4RuntimeSwitch + cờ --log-level (lớp gốc không hỗ trợ)."""
+
+        def start(self, controllers):
+            # chỉ gắn cờ lúc start: stop() cần sw_path gốc cho 'kill %<sw_path>'
+            path = self.sw_path
+            self.sw_path = "%s --log-level %s" % (path, BMV2_LOG_LEVEL)
+            try:
+                super().start(controllers)
+            finally:
+                self.sw_path = path
+
     class LabTopo(Topo):
         def build(self):
-            sw = self.addSwitch("s1", cls=P4RuntimeSwitch, sw_path="simple_switch_grpc",
+            sw = self.addSwitch("s1", cls=QuietP4Switch, sw_path="simple_switch_grpc",
                                 json_path=bmv2_json, grpc_port=50051, thrift_port=9090,
                                 pcap_dump=False, log_console=False,
                                 log_file="logs/s1.log", device_id=0)
