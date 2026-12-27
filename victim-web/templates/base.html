@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Cổng Đăng Ký Học Phần (Mô Phỏng) - Nghiên Cứu SDN/P4{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Thanh điều hướng cố định -->
+    <header class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('index') }}" class="nav-brand">
+                <span class="brand-badge">SDN/P4</span>
+                <span class="brand-text">Cổng Đăng Ký Học Phần <small class="text-muted">(Mô Phỏng)</small></span>
+            </a>
+
+            <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Mở menu">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <nav class="nav-links" id="navLinks">
+                <a href="{{ url_for('index') }}#intro">Giới thiệu</a>
+                <a href="{{ url_for('index') }}#topic">Đề tài</a>
+                <a href="{{ url_for('index') }}#architecture">Kiến trúc</a>
+                <a href="{{ url_for('index') }}#members">Thành viên</a>
+                <a href="{{ url_for('index') }}#contact">Liên hệ</a>
+
+                {% if session.get('user_id') %}
+                    <a href="{{ url_for('dashboard') }}" class="nav-btn nav-btn-outline">Bảng điều khiển</a>
+                    <span class="user-greeting">Xin chào, <strong>{{ session.get('full_name') }}</strong></span>
+                    <form action="{{ url_for('logout') }}" method="POST" class="inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="nav-btn nav-btn-danger">Đăng xuất</button>
+                    </form>
+                {% else %}
+                    <a href="{{ url_for('login') }}" class="nav-btn nav-btn-primary">Đăng nhập</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    <!-- Khu vực thông báo (Flash messages) -->
+    <main class="main-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages-container">
+                    {% for category, message in messages %}
+                        <div class="flash-alert flash-{{ category }}">
+                            <span>{{ message }}</span>
+                            <button class="flash-close" onclick="this.parentElement.remove();">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Chân trang -->
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-col">
+                <h4>Đề tài Nghiên cứu Khoa học</h4>
+                <p>Phát hiện và giảm thiểu tấn công DDoS trên mạng SDN/P4 có khả năng phân biệt flash crowd.</p>
+                <p class="text-sm">Trường Kỹ thuật và Công nghệ – Đại học Vinh</p>
+            </div>
+            <div class="footer-col">
+                <h4>Liên kết kỹ thuật</h4>
+                <ul>
+                    <li><a href="{{ url_for('health') }}">API Kiểm tra Sẵn sàng (/health)</a></li>
+                    <li><a href="{{ url_for('get_metrics_endpoint') }}">API Chỉ số Hiệu năng (/metrics)</a></li>
+                    <li><a href="https://github.com/sdn-p4-ddos/victim-server" target="_blank" rel="noopener">Mã nguồn GitHub Testbed</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Thông tin kiểm thử</h4>
+                <p class="text-sm">Mục tiêu: Đánh giá độ trễ và tỷ lệ phản hồi hợp lệ khi lưu lượng tăng đột biến trong Mininet.</p>
+                <p class="text-sm">Bản quyền &copy; 2026 Nhóm Nghiên cứu SDN/P4.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

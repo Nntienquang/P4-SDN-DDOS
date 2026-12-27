@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Đăng Nhập - Cổng Đăng Ký Học Phần (Mô Phỏng){% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="auth-header">
+            <span class="auth-badge">XÁC THỰC NGƯỜI DÙNG</span>
+            <h2>Đăng Nhập Hệ Thống</h2>
+            <p class="text-muted">Cổng thông tin sinh viên phục vụ kiểm thử lưu lượng Flash Crowd</p>
+        </div>
+
+        <form action="{{ url_for('login') }}{% if request.args.get('next') %}?next={{ request.args.get('next') }}{% endif %}" method="POST" class="auth-form" id="loginForm">
+            <!-- Mã CSRF Token bắt buộc bảo mật -->
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="username">Tên đăng nhập (Username):</label>
+                <input 
+                    type="text" 
+                    id="username" 
+                    name="username" 
+                    class="form-control" 
+                    placeholder="ví dụ: an_admin hoặc sv0001" 
+                    required 
+                    autofocus
+                    autocomplete="username"
+                    minlength="3"
+                    maxlength="30"
+                    pattern="[a-zA-Z0-9_]{3,30}"
+                    title="Chỉ chứa chữ cái, số và dấu gạch dưới (3 - 30 ký tự)"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="password">Mật khẩu (Password):</label>
+                <input 
+                    type="password" 
+                    id="password" 
+                    name="password" 
+                    class="form-control" 
+                    placeholder="••••••••••••" 
+                    required 
+                    autocomplete="current-password"
+                    minlength="6"
+                    maxlength="100"
+                >
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Đăng Nhập</button>
+        </form>
+
+        <div class="auth-footer-help">
+            <p class="text-sm">
+                <strong>Gợi ý tài khoản kiểm thử:</strong><br>
+                - Quản trị viên: <code>an_admin</code> | Mật khẩu: <code>SinhVien@2024!</code><br>
+                - Sinh viên giả lập: <code>sv0001</code> đến <code>sv0050</code> | Mật khẩu: <code>SinhVien@2024!</code>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

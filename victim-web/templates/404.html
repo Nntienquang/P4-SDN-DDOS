@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}404 - Không Tìm Thấy Trang{% endblock %}
+
+{% block content %}
+<div class="error-page-container">
+    <div class="error-code">404</div>
+    <h2>Không Tìm Thấy Trang Yêu Cầu</h2>
+    <p class="text-muted">Đường dẫn bạn truy cập không tồn tại hoặc đã được di chuyển trên máy chủ thí nghiệm.</p>
+    <div style="margin-top: 1.5rem;">
+        <a href="{{ url_for('index') }}" class="btn btn-primary">Về Trang Chủ</a>
+    </div>
+</div>
+{% endblock %}

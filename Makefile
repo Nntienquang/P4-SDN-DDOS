@@ -9,7 +9,7 @@ P4SRC    := p4/telemetry.p4
 
 export P4_UTILS
 
-.PHONY: all build topo run clean test offline-demo dataset week6 collect week7 matrix analyze figures report-docx
+.PHONY: all build topo run clean test offline-demo dataset week6 collect week7 matrix analyze figures report-docx lab2 lab4
 
 all: build topo
 
@@ -83,6 +83,43 @@ figures:
 # Báo cáo Word (cần: pip install python-docx) -> docs/BAO_CAO_KET_QUA.docx
 report-docx:
 	python3 scripts/make_report_docx.py
+
+# LAB thực chiến theo hướng dẫn Sổ tay A-Z:
+xem:
+	@echo "\n=========================================="
+	@echo "=== KẾT QUẢ B0 (Không phòng thủ): ==="
+	@python3 analysis/compute_metrics.py --run results/lab/S3_B0_seed99 | grep -E "lsr|lat_p50"
+	@echo "\n=== KẾT QUẢ B3 (Hệ thống nhóm): ==="
+	@python3 analysis/compute_metrics.py --run results/lab/S3_B3_seed99 | grep -E "lsr|lat_p50"
+	@echo "==========================================\n"
+
+xem4:
+	@echo "\n=========================================="
+	@echo "=== TỶ LỆ BÁO NHẦM B1 (Ngưỡng tĩnh): ==="
+	@python3 analysis/compute_metrics.py --run results/lab/S2_B1_seed99 | grep -E "flash_fpr|fpr|lsr"
+	@echo "\n=== TỶ LỆ BÁO NHẦM B3 (Random Forest): ==="
+	@python3 analysis/compute_metrics.py --run results/lab/S2_B3_seed99 | grep -E "flash_fpr|fpr|lsr"
+	@echo "==========================================\n"
+
+lab2:
+	sudo env "PATH=$(PATH)" P4_UTILS=$(P4_UTILS) python3 experiments/run_matrix.py \
+	  --scenarios S3 --baselines B0 B3 --seeds 99 --out results/lab
+	@echo "\n=========================================="
+	@echo "=== KẾT QUẢ B0 (Không phòng thủ): ==="
+	@python3 analysis/compute_metrics.py --run results/lab/S3_B0_seed99 | grep -E "lsr|lat_p50|detection_latency"
+	@echo "\n=== KẾT QUẢ B3 (Hệ thống nhóm): ==="
+	@python3 analysis/compute_metrics.py --run results/lab/S3_B3_seed99 | grep -E "lsr|lat_p50|detection_latency"
+	@echo "==========================================\n"
+
+lab4:
+	sudo env "PATH=$(PATH)" P4_UTILS=$(P4_UTILS) python3 experiments/run_matrix.py \
+	  --scenarios S2 --baselines B1 B3 --seeds 99 --out results/lab
+	@echo "\n=========================================="
+	@echo "=== TỶ LỆ BÁO NHẦM B1 (Ngưỡng tĩnh): ==="
+	@python3 analysis/compute_metrics.py --run results/lab/S2_B1_seed99 | grep "flash_fpr"
+	@echo "\n=== TỶ LỆ BÁO NHẦM B3 (Random Forest): ==="
+	@python3 analysis/compute_metrics.py --run results/lab/S2_B3_seed99 | grep "flash_fpr"
+	@echo "==========================================\n"
 
 # Demo nhanh pipeline ML trên dữ liệu giả lập (không cần testbed)
 offline-demo:

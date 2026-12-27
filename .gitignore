@@ -19,3 +19,9 @@ data/S1_seed*.csv
 #   results/raw/, results/dataset_raw/, results/summary.csv, results/*.log,
 #   data/uniflash_v01.csv, models/*.pkl, figures/*.png
 !docs/w1_tcp.pcap
+
+# victim-web: môi trường, DB và log sinh ra khi chạy (tạo DB: python3 seed.py)
+victim-web/venv/
+victim-web/victim.db*
+victim-web/access.log
+results/demo_web/

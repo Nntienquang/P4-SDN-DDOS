@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}500 - Lỗi Máy Chủ Nội Bộ{% endblock %}
+
+{% block content %}
+<div class="error-page-container">
+    <div class="error-code text-danger">500</div>
+    <h2>Lỗi Máy Chủ Nội Bộ (Internal Server Error)</h2>
+    <p class="text-muted">Máy chủ gặp sự cố trong quá trình xử lý yêu cầu. Toàn bộ stack trace chi tiết đã được ẩn để đảm bảo an toàn.</p>
+    <div style="margin-top: 1.5rem;">
+        <a href="{{ url_for('index') }}" class="btn btn-primary">Về Trang Chủ</a>
+    </div>
+</div>
+{% endblock %}

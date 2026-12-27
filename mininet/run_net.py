@@ -96,8 +96,19 @@ def start_server(net):
     # web server tĩnh (1 trang nhỏ cố định ~1KB) để probe/legit gửi request
     srv.cmd("mkdir -p /tmp/lab_www && python3 -c \"open('/tmp/lab_www/index.html',"
             "'w').write('<html><body>'+'lab-ok '*140+'</body></html>')\"")
-    srv.cmd("python3 %s/traffic/web_server.py --port 80 --backlog %d "
-            "--root /tmp/lab_www >/tmp/srv.log 2>&1 &" % (ROOT, SRV_BACKLOG))
+    if os.environ.get("VICTIM_WEB") == "1":
+        # Demo: srv chạy web đăng ký học phần thật (victim-web). Dùng bản sao DB
+        # để không đổi file của repo. KHÔNG dùng cho số liệu báo cáo: trang nặng
+        # hơn trang tĩnh ~1KB mà model được train.
+        srv.cmd("mkdir -p /tmp/lab_victim && cp %s/victim-web/victim.db /tmp/lab_victim/" % ROOT)
+        srv.cmd("cd %s/victim-web && HOST=0.0.0.0 PORT=80 LOG_FILE= "
+                "DATABASE_PATH=/tmp/lab_victim/victim.db PYTHONDONTWRITEBYTECODE=1 "
+                "python3 app.py >/tmp/srv.log 2>&1 &" % ROOT)
+        srv.cmd("cd %s" % ROOT)
+        time.sleep(2)
+    else:
+        srv.cmd("python3 %s/traffic/web_server.py --port 80 --backlog %d "
+                "--root /tmp/lab_www >/tmp/srv.log 2>&1 &" % (ROOT, SRV_BACKLOG))
     # iperf3 server cho UDP flood test
     srv.cmd("iperf3 -s -p 5201 >/tmp/iperf3s.log 2>&1 &")
     time.sleep(1)

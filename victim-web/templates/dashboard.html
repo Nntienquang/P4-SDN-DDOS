@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Bảng Điều Khiển Đăng Ký Học Phần{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrapper">
+    <!-- Thẻ thông tin phiên làm việc sinh viên -->
+    <div class="user-profile-banner">
+        <div class="profile-avatar-letter">
+            {{ session.get('full_name', 'U')[0] }}
+        </div>
+        <div class="profile-info">
+            <h2>Xin chào, {{ session.get('full_name') }}!</h2>
+            <div class="profile-meta">
+                <span>MSSV/Mã TK: <strong>{{ session.get('student_id') or session.get('username') }}</strong></span>
+                <span>Vai trò: <span class="badge badge-info">{{ session.get('role') }}</span></span>
+                <span>Thời điểm đăng nhập: <strong>{{ session.get('login_time') }}</strong></span>
+            </div>
+        </div>
+        <div class="profile-actions">
+            <form action="{{ url_for('logout') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger">Đăng Xuất</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Thông báo hướng dẫn bài toán thử nghiệm -->
+    <div class="callout-box">
+        <h4>⚡ Khu vực tạo tải truy vấn Database (Flash Crowd Simulation)</h4>
+        <p>
+            Mỗi thao tác "Đăng ký" hoặc "Hủy" sẽ thực hiện các truy vấn SELECT, UPDATE và INSERT/DELETE có khóa giao dịch (Transaction) 
+            trên SQLite. Khi hàng trăm luồng chạy đồng thời từ kịch bản <code>legit_users.py</code>, máy chủ sẽ mô phỏng chính xác áp lực tài nguyên 
+            của cổng đào tạo trực tuyến lúc mở cổng.
+        </p>
+    </div>
+
+    <!-- Bảng danh sách học phần -->
+    <div class="table-card">
+        <div class="table-header">
+            <h3>Danh Sách Học Phần Mở Đăng Ký Học Kỳ Hiện Tại</h3>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Mã HP</th>
+                        <th>Tên Học Phần</th>
+                        <th>Số TC</th>
+                        <th>Giảng Viên Giảng Dạy</th>
+                        <th>Số Chỗ (Đã ĐK / Tối đa)</th>
+                        <th>Tình Trạng</th>
+                        <th>Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for course in courses %}
+                    <tr class="{% if course.is_enrolled %}row-enrolled{% endif %}">
+                        <td><strong>{{ course.course_code }}</strong></td>
+                        <td>{{ course.course_name }}</td>
+                        <td class="text-center">{{ course.credits }}</td>
+                        <td>{{ course.lecturer }}</td>
+                        <td class="text-center">
+                            <span class="seat-count {% if course.enrolled_seats >= course.max_seats %}seat-full{% endif %}">
+                                {{ course.enrolled_seats }} / {{ course.max_seats }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if course.is_enrolled %}
+                                <span class="badge badge-success">Đã đăng ký</span>
+                            {% elif course.enrolled_seats >= course.max_seats %}
+                                <span class="badge badge-danger">Hết chỗ</span>
+                            {% else %}
+                                <span class="badge badge-primary">Còn chỗ</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if course.is_enrolled %}
+                                <!-- Form Hủy Đăng Ký -->
+                                <form action="{{ url_for('unenroll_course') }}" method="POST" class="inline-form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="course_id" value="{{ course.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Hủy môn</button>
+                                </form>
+                            {% elif course.enrolled_seats < course.max_seats %}
+                                <!-- Form Đăng Ký -->
+                                <form action="{{ url_for('enroll_course') }}" method="POST" class="inline-form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="course_id" value="{{ course.id }}">
+                                    <button type="submit" class="btn btn-sm btn-primary">Đăng ký</button>
+                                </form>
+                            {% else %}
+                                <button type="button" class="btn btn-sm btn-disabled" disabled>Đã đầy</button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center">Hiện tại chưa có học phần nào được mở.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

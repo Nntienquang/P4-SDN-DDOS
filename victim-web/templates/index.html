@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Phần Hero: Tên đề tài và tóm tắt bài toán -->
+<section class="hero-section" id="hero">
+    <div class="hero-content">
+        <span class="hero-tag">ĐỀ TÀI NCKH CÔNG NGHỆ MẠNG TIÊN TIẾN</span>
+        <h1 class="hero-title">Phát hiện và Giảm thiểu Tấn công DDoS trên Mạng SDN/P4</h1>
+        <p class="hero-subtitle">
+            Hệ thống có khả năng phân biệt lưu lượng <strong>Flash Crowd</strong> (sinh viên truy cập ồ ạt đăng ký học phần) 
+            và tấn công <strong>DDoS HTTP Flood</strong>, xử lý tốc độ dây ngay trên Data Plane P4 BMv2.
+        </p>
+        <div class="hero-actions">
+            <a href="#topic" class="btn btn-primary">Tìm hiểu Đề tài</a>
+            <a href="#architecture" class="btn btn-secondary">Xem Kiến trúc Mạng</a>
+            <a href="{{ url_for('login') }}" class="btn btn-outline">Thử nghiệm Đăng nhập</a>
+        </div>
+    </div>
+</section>
+
+<!-- Phần Giới thiệu & Đề tài -->
+<section class="section" id="topic">
+    <div class="section-header">
+        <h2 class="section-title">Tổng quan Vấn đề & Mục tiêu Nghiên cứu</h2>
+        <div class="section-divider"></div>
+        <p class="section-subtitle">Giải quyết bài toán phân định luồng truy cập hợp lệ và lưu lượng tấn công</p>
+    </div>
+
+    <div class="cards-grid-3">
+        <div class="info-card">
+            <div class="info-icon">⚠️</div>
+            <h3>Vấn đề Thực tiễn</h3>
+            <p>
+                Khi cổng đăng ký học phần mở vào các khung giờ cao điểm, hàng ngàn sinh viên truy cập cùng lúc tạo ra hiện tượng 
+                <strong>Flash Crowd</strong> làm quá tải máy chủ. Các giải pháp phòng thủ truyền thống thường nhận diện nhầm đây là DDoS 
+                và chặn nhầm toàn bộ người dùng hợp lệ.
+            </p>
+        </div>
+
+        <div class="info-card">
+            <div class="info-icon">🎯</div>
+            <h3>Mục tiêu Đề tài</h3>
+            <p>
+                Xây dựng cơ chế phát hiện và ngăn chặn tấn công DDoS tại tầng mặt phẳng dữ liệu (Data Plane) bằng ngôn ngữ P4, 
+                đo đạc entropy lưu lượng và tần suất yêu cầu HTTP để cô lập lưu lượng độc hại mà vẫn duy trì thông suốt cho sinh viên thật.
+            </p>
+        </div>
+
+        <div class="info-card">
+            <div class="info-icon">💡</div>
+            <h3>Điểm Mới & Đóng Góp</h3>
+            <p>
+                Phân loại và lọc gói tin với độ trễ nano-giây ngay trên Switch P4 (BMv2) mà không cần đẩy toàn bộ gói tin lên 
+                SDN Controller. Ứng dụng thuật toán đếm Count-Min Sketch kết hợp trích xuất đặc trưng gói tin HTTP.
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- Phần Kiến trúc Testbed -->
+<section class="section section-alt" id="architecture">
+    <div class="section-header">
+        <h2 class="section-title">Kiến trúc Testbed Thực nghiệm</h2>
+        <div class="section-divider"></div>
+        <p class="section-subtitle">Mô hình giả lập mạng Mininet kết hợp P4 Switch BMv2 và Victim Server</p>
+    </div>
+
+    <div class="architecture-container">
+        <div class="architecture-svg-wrapper">
+            <!-- Sơ đồ kiến trúc SVG thuần, không cần load ảnh ngoài -->
+            <svg viewBox="0 0 850 360" class="arch-svg">
+                <!-- Vùng Hosts bên trái -->
+                <rect x="20" y="30" width="180" height="120" rx="10" class="svg-node svg-node-legit" />
+                <text x="110" y="70" class="svg-title">Legitimate Hosts</text>
+                <text x="110" y="95" class="svg-desc">h2, h3, h4 (Sinh viên)</text>
+                <text x="110" y="120" class="svg-sub">Flash Crowd Traffic</text>
+
+                <rect x="20" y="190" width="180" height="120" rx="10" class="svg-node svg-node-attack" />
+                <text x="110" y="230" class="svg-title">Attacker Hosts</text>
+                <text x="110" y="255" class="svg-desc">h5, h6 (Botnet)</text>
+                <text x="110" y="280" class="svg-sub">DDoS HTTP Flood</text>
+
+                <!-- Đường nối vào P4 Switch -->
+                <path d="M 200 90 L 340 170" class="svg-line svg-line-legit" />
+                <path d="M 200 250 L 340 190" class="svg-line svg-line-attack" />
+
+                <!-- P4 Switch ở giữa -->
+                <rect x="340" y="130" width="170" height="100" rx="12" class="svg-node svg-node-p4" />
+                <text x="425" y="165" class="svg-title">P4 BMv2 Switch</text>
+                <text x="425" y="190" class="svg-desc">Data Plane Pipeline</text>
+                <text x="425" y="210" class="svg-sub">Entropy & Rate Limiting</text>
+
+                <!-- SDN Controller ở trên -->
+                <rect x="340" y="10" width="170" height="70" rx="8" class="svg-node svg-node-ctrl" />
+                <text x="425" y="40" class="svg-title">SDN Controller</text>
+                <text x="425" y="60" class="svg-desc">Control Plane (P4Runtime)</text>
+
+                <!-- Đường nối Controller xuống Switch -->
+                <path d="M 425 80 L 425 130" class="svg-line svg-line-ctrl" stroke-dasharray="4,4" />
+
+                <!-- Đường nối P4 Switch sang Victim Server -->
+                <path d="M 510 180 L 640 180" class="svg-line svg-line-main" />
+
+                <!-- Victim Web Server bên phải -->
+                <rect x="640" y="120" width="190" height="120" rx="10" class="svg-node svg-node-victim" />
+                <text x="735" y="155" class="svg-title">Victim Server (h1)</text>
+                <text x="735" y="180" class="svg-desc">Flask Web + SQLite</text>
+                <text x="735" y="200" class="svg-sub">IP: 10.0.0.1 (Port 8080)</text>
+                <text x="735" y="220" class="svg-sub">Metrics & Access Logging</text>
+            </svg>
+        </div>
+
+        <div class="arch-description">
+            <h4>Cơ chế Vận hành trong Testbed:</h4>
+            <ul>
+                <li><strong>Victim Server (h1):</strong> Chạy Flask web này tại địa chỉ IP <code>10.0.0.1:8080</code>, phục vụ đăng ký học phần và phơi bày endpoint <code>/metrics</code>.</li>
+                <li><strong>Legitimate Hosts (h2, h3):</strong> Chạy kịch bản <code>legit_users.py</code> mô phỏng hàng chục sinh viên đăng nhập và đăng ký môn học thật.</li>
+                <li><strong>Attacker Hosts (h4, h5):</strong> Tạo tấn công HTTP GET/POST Flood cường độ cao nhằm gây nghẽn kết nối và kiệt quệ CPU máy chủ.</li>
+                <li><strong>P4 BMv2 Switch:</strong> Phân tích lưu lượng thời gian thực, đo lường sự phân tán của địa chỉ IP và URL để phát hiện bất thường và drop gói tấn công.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<!-- Phần Thành viên Nhóm -->
+<section class="section" id="members">
+    <div class="section-header">
+        <h2 class="section-title">Thành viên Nhóm Nghiên cứu</h2>
+        <div class="section-divider"></div>
+        <p class="section-subtitle">Đội ngũ sinh viên thực hiện đề tài tại Trường Kỹ thuật và Công nghệ – Đại học Vinh</p>
+    </div>
+
+    <div class="cards-grid-3">
+        {% for member in members %}
+        <div class="member-card">
+            <div class="member-avatar-container">
+                <!-- Avatar tự tạo chữ cái đầu nếu không có file ảnh -->
+                <div class="avatar-letter" data-name="{{ member.name }}">
+                    {{ member.name[0] }}
+                </div>
+            </div>
+            <div class="member-body">
+                <h3 class="member-name">{{ member.name }}</h3>
+                <span class="member-role">{{ member.role }}</span>
+                <p class="member-id">MSSV: <strong>{{ member.student_id }}</strong></p>
+                <p class="member-desc">{{ member.desc }}</p>
+                <div class="member-links">
+                    <a href="{{ member.github }}" target="_blank" rel="noopener" class="link-btn">
+                        GitHub Profile &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="advisor-box">
+        <h4>Giảng viên Hướng dẫn:</h4>
+        <p><strong>TS. Giảng Viên Hướng Dẫn</strong> – Khoa Công nghệ Thông tin, Trường Kỹ thuật và Công nghệ – Đại học Vinh</p>
+    </div>
+</section>
+
+<!-- Phần Liên hệ -->
+<section class="section section-alt" id="contact">
+    <div class="section-header">
+        <h2 class="section-title">Thông tin Liên hệ</h2>
+        <div class="section-divider"></div>
+    </div>
+
+    <div class="contact-wrapper">
+        <div class="contact-info">
+            <p><strong>Cơ quan:</strong> Trường Kỹ thuật và Công nghệ – Đại học Vinh</p>
+            <p><strong>Địa chỉ:</strong> 182 Lê Duẩn, TP. Vinh, Tỉnh Nghệ An</p>
+            <p><strong>Email nhóm:</strong> <a href="mailto:p4.sdn.research@vinhuni.edu.vn">p4.sdn.research@vinhuni.edu.vn</a></p>
+            <p><strong>Phòng thí nghiệm:</strong> Lab Mạng máy tính & Hệ thống phân tán</p>
+        </div>
+
+        <form class="contact-form" onsubmit="event.preventDefault(); alert('Đây là form hiển thị mô phỏng trong testbed.');">
+            <h4>Gửi phản hồi nghiên cứu (Mô phỏng)</h4>
+            <div class="form-group">
+                <label>Họ và tên</label>
+                <input type="text" placeholder="Nguyễn Văn A" class="form-control" disabled>
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" placeholder="example@domain.com" class="form-control" disabled>
+            </div>
+            <div class="form-group">
+                <label>Nội dung</label>
+                <textarea rows="3" placeholder="Ý kiến đóng góp cho đề tài..." class="form-control" disabled></textarea>
+            </div>
+            <button type="submit" class="btn btn-secondary" style="width: 100%;">Gửi tin nhắn</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theo dõi phòng thủ DDoS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  :root{--bg:#0e1420;--surface:#161e2e;--surface2:#1c2740;--border:#2a3650;--fg:#e8edf6;--muted:#9aa7bd;
+    --accent:#6f9be0;--good:#4cc47f;--good-bg:#143326;--warn:#e0a94a;--warn-bg:#3a2d12;--bad:#e0685a;--bad-bg:#3a1f1b;--grid:#232f48;}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--fg);font-family:'Be Vietnam Pro',system-ui,Arial,sans-serif;line-height:1.45;padding:18px clamp(14px,3vw,34px) 40px}
+  .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+  .wrap{max-width:1180px;margin:0 auto}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  h1{font-size:1.5rem;font-weight:800;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:.86rem;margin-top:2px}
+  .pill{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.9rem;padding:8px 16px;border-radius:40px;white-space:nowrap}
+  .dot{width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 22%,transparent)}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:16px}
+  .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;margin-bottom:16px}
+  .bar label{font-size:.78rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+  select,button{font-family:inherit;font-size:.9rem;font-weight:600;color:var(--fg);background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;padding:8px 13px;cursor:pointer}
+  button:hover,select:hover{border-color:var(--accent)}
+  button.play{background:var(--accent);border-color:var(--accent);color:#fff;min-width:96px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+  .tile{padding:16px 18px}
+  .lab{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+  .big{font-size:2rem;font-weight:800;margin-top:6px;line-height:1}
+  .sm{font-size:.8rem;color:var(--muted);margin-top:4px}
+  .state{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:1.05rem;margin-top:8px;padding:5px 12px;border-radius:8px}
+  .chartbox{padding:16px 18px;margin-bottom:16px}
+  .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+  .hd h2{font-size:.95rem}
+  .legend{display:flex;gap:16px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:6px}.swatch{width:14px;height:4px;border-radius:2px}
+  canvas{width:100%;height:200px;display:block}
+  .scrub{width:100%;margin-top:10px;accent-color:var(--accent)}
+  .row2{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}
+  .pad{padding:18px}
+  .browser{border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-top:12px}
+  .bchrome{background:var(--surface2);padding:8px 12px;font-size:.76rem;color:var(--muted)}
+  .bbody{padding:22px 16px;text-align:center;transition:.3s}
+  .bbody h3{font-size:1.3rem;font-weight:800;color:var(--accent)}
+  .bbody .st{margin-top:12px;font-weight:700;font-size:.92rem}
+  .blist{list-style:none;display:flex;flex-direction:column;gap:6px;max-height:200px;overflow:auto;margin-top:10px}
+  .blist li{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;padding:7px 11px;border-radius:8px;background:var(--surface2)}
+  .empty{color:var(--muted);font-size:.84rem;padding:14px 0;text-align:center}
+  .g-good{color:var(--good)}.g-warn{color:var(--warn)}.g-bad{color:var(--bad)}
+  .bg-good{background:var(--good-bg);color:var(--good)}.bg-bad{background:var(--bad-bg);color:var(--bad)}.bg-warn{background:var(--warn-bg);color:var(--warn)}
+  @media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.row2{grid-template-columns:1fr}}
+</style></head>
+<body><div class="wrap">
+  <div class="top">
+    <div><h1>AMD-SDN · Theo dõi phòng thủ DDoS</h1>
+      <div class="sub" id="sub">Đang tải…</div></div>
+    <div class="pill" id="conn"><span class="dot"></span><span id="connTxt">…</span></div>
+  </div>
+
+  <div class="bar panel" id="ctl" hidden>
+    <label>Kịch bản đã ghi</label>
+    <select id="runSel" style="min-width:230px"></select>
+    <button class="play" id="play">⏸ Tạm dừng</button>
+    <label>Tốc độ</label>
+    <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select>
+    <span class="mono sm" id="pos" style="margin-left:auto">—</span>
+  </div>
+
+  <div class="grid">
+    <div class="tile panel"><div class="lab">Phát hiện</div><div class="state bg-good" id="det">● —</div></div>
+    <div class="tile panel"><div class="lab">Mức chặn</div><div class="big mono" id="lv">L0</div><div class="sm" id="lvTxt">—</div></div>
+    <div class="tile panel"><div class="lab">LSR — người dùng được phục vụ</div><div class="big mono g-good" id="lsr">—</div><div class="sm">cửa sổ gần nhất</div></div>
+    <div class="tile panel"><div class="lab">Tải controller</div><div class="big mono" id="cpu">—</div><div class="sm" id="infer">suy luận — ms</div></div>
+  </div>
+
+  <div class="chartbox panel">
+    <div class="hd"><h2>Lưu lượng vào switch (gói/giây)</h2>
+      <div class="legend"><span><span class="swatch" style="background:var(--accent)"></span>packet_rate</span>
+        <span><span class="swatch" style="background:var(--bad)"></span>syn_rate</span></div></div>
+    <canvas id="chart" width="1120" height="200"></canvas>
+    <input type="range" class="scrub" id="scrub" min="0" max="0" value="0" hidden>
+  </div>
+
+  <div class="row2">
+    <div class="pad panel"><div class="lab">Website được bảo vệ</div>
+      <div class="browser"><div class="bchrome">● ● ●&nbsp; http://10.0.0.100 — Đăng ký học</div>
+        <div class="bbody" id="site"><h3>ĐĂNG KÝ HỌC</h3><div class="sm">landing page</div>
+          <div class="st g-good" id="siteSt">—</div></div></div></div>
+    <div class="pad panel"><div class="lab">Nguồn bị chặn</div>
+      <div id="blockWrap"><ul class="blist"><li class="empty">—</li></ul></div></div>
+  </div>
+</div>
+
+<script>
+var $=function(id){return document.getElementById(id);};
+function num(v){var x=parseFloat(v);return isNaN(x)?null:x;}
+var cv=$('chart'), ctx=cv.getContext('2d');
+
+/* ---------- state ---------- */
+var MODE='replay', rows=[], idx=0, playing=true, timer=null, speed=2, liveTimer=null;
+
+async function init(){
+  try{
+    var r=await fetch('/api/runs',{cache:'no-store'}); var d=await r.json();
+    if(d.runs && d.runs.length){ setupReplay(d.runs); return; }
+    if(d.live){ startLive(); return; }
+    $('connTxt').textContent='Không có dữ liệu'; setConn(false);
+  }catch(e){ startLive(); }
+}
+
+/* ---------- REPLAY ---------- */
+function labelAttack(s){return ({S1:'nền',S2:'Flash Crowd',S3:'SYN flood',S3S:'SYN giả mạo',S4:'UDP flood',S5:'Flash+DDoS',S6:'tải tăng'})[s]||'';}
+function setupReplay(runs){
+  MODE='replay'; $('ctl').hidden=false; $('scrub').hidden=false;
+  setConn(true,'Phát lại dữ liệu đã ghi');
+  var sel=$('runSel');
+  sel.innerHTML=runs.map(function(r){
+    return '<option value="'+r.name+'">'+r.scenario+' · '+r.baseline+' · '+r.seed+(labelAttack(r.scenario)?'  ('+labelAttack(r.scenario)+')':'')+'</option>';
+  }).join('');
+  // chọn mặc định: ưu tiên S3_B3 (phòng thủ chạy), else đầu danh sách
+  var def=runs.findIndex(function(r){return r.scenario==='S3'&&r.baseline==='B3';});
+  sel.selectedIndex=def>=0?def:0;
+  sel.onchange=function(){loadRun(sel.value);};
+  $('play').onclick=function(){playing=!playing;$('play').textContent=playing?'⏸ Tạm dừng':'▶ Chạy';};
+  $('speed').onchange=function(){speed=+$('speed').value;restartTimer();};
+  $('scrub').oninput=function(){idx=+$('scrub').value;playing=false;$('play').textContent='▶ Chạy';frame();};
+  loadRun(sel.value);
+}
+async function loadRun(name){
+  var r=await fetch('/api/run?name='+encodeURIComponent(name),{cache:'no-store'});
+  var d=await r.json();
+  rows=(d.ok?d.rows:[])||[]; idx=0; $('scrub').max=Math.max(0,rows.length-1);
+  playing=true; $('play').textContent='⏸ Tạm dừng'; $('sub').textContent='Phát lại: '+name+' · '+rows.length+' giây dữ liệu thật';
+  restartTimer(); frame();
+}
+function restartTimer(){ if(timer)clearInterval(timer); timer=setInterval(step,1000/speed); }
+function step(){ if(!playing||!rows.length)return; idx++; if(idx>=rows.length)idx=0; frame(); }
+function frame(){
+  if(!rows.length)return;
+  $('scrub').value=idx; $('pos').textContent='giây '+(idx+1)+' / '+rows.length;
+  var win=rows.slice(Math.max(0,idx-45), idx+1);
+  render(rows[idx]); draw(win);
+}
+
+/* ---------- LIVE ---------- */
+function startLive(){
+  MODE='live'; $('ctl').hidden=true; $('scrub').hidden=true; $('sub').textContent='Trực tiếp từ controller — logs/realtime.csv';
+  async function poll(){
+    try{ var r=await fetch('/api/status',{cache:'no-store'}); var d=await r.json();
+      setConn(true,'Trực tiếp'); if(!d.ready){$('connTxt').textContent=d.reason||'đang chờ…';return;}
+      render(d.latest); draw(d.rows);
+    }catch(e){ setConn(false,'Mất kết nối'); }
+  }
+  poll(); liveTimer=setInterval(poll,1000);
+}
+
+/* ---------- shared render ---------- */
+function setConn(ok,txt){ var p=$('conn'); p.className='pill '+(ok?'bg-good':'bg-bad'); $('connTxt').textContent=txt||(ok?'OK':'Lỗi'); }
+function render(L){
+  if(!L)return;
+  var pred=num(L.pred)||0, lv=Math.round(num(L.level)||0), mode=L.mode||'none';
+  var lsr=(L.lsr_recent==null||L.lsr_recent==='')?null:num(L.lsr_recent);
+  var det=$('det');
+  if(pred){det.className='state bg-bad';det.textContent='● Tấn công (DDoS)';}
+  else{det.className='state bg-good';det.textContent='● Bình thường';}
+  $('lv').textContent='L'+lv;
+  $('lvTxt').textContent=(lv===0?'Chỉ theo dõi':lv===1?'Giới hạn tốc độ':'Đang chặn')+' · '+mode;
+  var el=$('lsr');
+  if(lsr==null){el.textContent='—';el.className='big mono';}
+  else{var pct=Math.round(lsr*1000)/10;el.textContent=pct.toFixed(1).replace('.',',')+'%';el.className='big mono '+(pct>=90?'g-good':pct>=40?'g-warn':'g-bad');}
+  $('cpu').textContent=(num(L.cpu_pct)||0).toFixed(1)+'%';
+  $('infer').textContent='suy luận '+(num(L.infer_ms)||0).toFixed(1)+' ms';
+  var st=$('siteSt'), body=$('site'), p=lsr==null?null:lsr*100;
+  if(p==null){st.className='st';st.textContent='Chưa có số đo từ probe';body.style.opacity=.7;}
+  else if(p>=90){st.className='st g-good';st.textContent='✓ Hoạt động bình thường';body.style.opacity=1;}
+  else if(p>=40){st.className='st g-warn';st.textContent='⚠ Chập chờn, tải chậm';body.style.opacity=.7;}
+  else{st.className='st g-bad';st.textContent='✕ Sập — không truy cập được';body.style.opacity=.4;}
+  var n=num(L.n_rules)||0, sus=(L.suspects||'').trim(), wrap=$('blockWrap');
+  if(n>0||sus){ var items=sus?sus.split(/[;,| ]+/).filter(Boolean):[];
+    wrap.innerHTML='<ul class="blist">'+(items.length?items.map(function(s){return '<li><span class="mono">'+s+'</span><span style="color:var('+(n>0?'--bad':'--warn')+');font-weight:700">'+(n>0?'chặn':'nghi ngờ, chưa chặn')+'</span></li>';}).join('')
+      :'<li><span>Đang áp '+n+' luật chặn</span><span style="color:var(--bad);font-weight:700">'+n+'</span></li>')+'</ul>';
+  } else wrap.innerHTML='<ul class="blist"><li class="empty">Chưa chặn nguồn nào</li></ul>';
+}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function draw(buf){
+  var w=cv.width,h=cv.height,pad=8;
+  var pk=buf.map(function(r){return num(r.packet_rate)||0;}), syn=buf.map(function(r){return num(r.syn_rate)||0;});
+  var maxY=Math.max(100,Math.max.apply(null,pk.concat([100])))*1.15;
+  ctx.clearRect(0,0,w,h); ctx.strokeStyle=css('--grid');ctx.lineWidth=1;
+  for(var g=0;g<=4;g++){var y=pad+(h-2*pad)*g/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  function X(i,a){return w*i/Math.max(1,a.length-1);} function Y(v){return h-pad-(h-2*pad)*Math.min(v,maxY)/maxY;}
+  function ser(arr,color,fill){ if(!arr.length)return;
+    if(fill){ctx.beginPath();ctx.moveTo(0,h);for(var i=0;i<arr.length;i++)ctx.lineTo(X(i,arr),Y(arr[i]));ctx.lineTo(X(arr.length-1,arr),h);ctx.closePath();ctx.globalAlpha=.15;ctx.fillStyle=color;ctx.fill();ctx.globalAlpha=1;}
+    ctx.beginPath();for(var j=0;j<arr.length;j++){var fn=j?'lineTo':'moveTo';ctx[fn](X(j,arr),Y(arr[j]));}ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.stroke(); }
+  ser(pk,css('--accent'),true); ser(syn,css('--bad'),false);
+}
+function fit(){cv.width=cv.getBoundingClientRect().width;cv.height=200;if(MODE==='replay')frame();}
+addEventListener('resize',fit);
+init();
+
+</script>
+</body></html>
