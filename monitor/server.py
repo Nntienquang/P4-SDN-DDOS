@@ -13,11 +13,30 @@ Hai chế độ, KHÔNG cần Mininet/root, chỉ dùng Python chuẩn:
 Có thể bật cả hai: --data-dir results --csv logs/realtime.csv
 Mở: http://localhost:8080   (từ xa: ssh -L 8080:localhost:8080 user@host)
 """
-import argparse, csv, json, os
+import argparse, csv, json, os, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+# --- Điều khiển tấn công: ghi lệnh ra logs/attack_cmd.json cho attack_agent đọc ---
+_LOCK = threading.Lock()
+LAST_CMD = {"seq": 0, "type": None, "target": "all"}
+ATTACK_TYPES = ("syn", "ack", "fin", "rst", "udp", "icmp", "http", "slow")
+
+def write_attack_cmd(cmd):
+    os.makedirs(os.path.join(ROOT, "logs"), exist_ok=True)
+    path = os.path.join(ROOT, "logs", "attack_cmd.json")
+    with _LOCK:
+        LAST_CMD["seq"] += 1
+        cmd = dict(cmd); cmd["seq"] = LAST_CMD["seq"]; cmd["ts"] = time.time()
+        LAST_CMD.update({k: cmd.get(k) for k in ("seq", "type", "target")})
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(cmd, f)
+        os.replace(tmp, path)
+    return cmd
 
 def read_csv_rows(path, limit=None):
     with open(path, "r", newline="") as f:
@@ -100,6 +119,8 @@ def safe_run_csv(data_dir, name):
 class H(BaseHTTPRequestHandler):
     csv_path = None
     data_dir = None
+    enable_attack = False
+    server_ip = "10.0.0.100"
     def _send(self, code, body, ctype):
         self.send_response(code); self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", "no-store"); self.end_headers()
@@ -115,6 +136,11 @@ class H(BaseHTTPRequestHandler):
             p = safe_run_csv(self.data_dir, (q.get("name") or [""])[0])
             if not p: self._json({"ok": False, "reason": "run không hợp lệ"}); return
             self._json({"ok": True, "rows": fill_lsr(read_csv_rows(p), os.path.join(os.path.dirname(p), "probe.csv"))})
+        elif u.path == "/api/mode":
+            self._json({"live": bool(self.csv_path), "attack": bool(self.enable_attack and self.csv_path),
+                        "server_ip": self.server_ip})
+        elif u.path == "/api/attack_state":
+            self._json(LAST_CMD)
         elif u.path in ("/", "/index.html", "/dashboard"):
             try:
                 with open(os.path.join(HERE, "dashboard.html"), "rb") as f:
@@ -123,6 +149,28 @@ class H(BaseHTTPRequestHandler):
                 self._send(404, "dashboard.html không thấy cạnh server.py", "text/plain; charset=utf-8")
         else:
             self._send(404, "not found", "text/plain")
+    def do_POST(self):
+        u = urlparse(self.path)
+        if not (self.enable_attack and self.csv_path):
+            self._json({"ok": False, "reason": "điều khiển tấn công đang tắt"}); return
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            body = {}
+        if u.path == "/api/attack":
+            t = body.get("type")
+            if t not in ATTACK_TYPES:
+                self._json({"ok": False, "reason": "type không hợp lệ"}); return
+            cmd = write_attack_cmd({"type": t, "target": body.get("target", "all"),
+                "pps": int(body.get("pps", 2000)), "mbps": int(body.get("mbps", 8)),
+                "conc": int(body.get("conc", 200)), "duration": int(body.get("duration", 120)),
+                "spoof": bool(body.get("spoof", False))})
+            self._json({"ok": True, "cmd": cmd})
+        elif u.path == "/api/stop":
+            self._json({"ok": True, "cmd": write_attack_cmd({"type": "stop", "target": "all"})})
+        else:
+            self._json({"ok": False, "reason": "not found"})
     def log_message(self, *a): pass
 
 def main():
@@ -131,13 +179,18 @@ def main():
     ap.add_argument("--csv", default=None, help="realtime.csv trực tiếp (chế độ live)")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--enable-attack", action="store_true",
+                    help="bật điều khiển tấn công từ dashboard (chỉ ở chế độ --csv/live)")
+    ap.add_argument("--server-ip", default="10.0.0.100")
     args = ap.parse_args()
     if not args.data_dir and not args.csv:
         args.data_dir = "results"   # mặc định: phát lại
     H.csv_path = args.csv; H.data_dir = args.data_dir
+    H.enable_attack = args.enable_attack; H.server_ip = args.server_ip
     print("== Dashboard theo dõi DDoS ==")
     if args.data_dir: print("   phát lại: %s (%d run)" % (os.path.abspath(args.data_dir), len(list_runs(args.data_dir))))
     if args.csv:      print("   trực tiếp: %s" % os.path.abspath(args.csv))
+    if args.enable_attack and args.csv: print("   điều khiển tấn công: BẬT")
     print("   mở      : http://localhost:%d  (Ctrl+C để dừng)" % args.port)
     ThreadingHTTPServer((args.host, args.port), H).serve_forever()
 
