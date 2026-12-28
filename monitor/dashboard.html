@@ -47,6 +47,20 @@
   .g-good{color:var(--good)}.g-warn{color:var(--warn)}.g-bad{color:var(--bad)}
   .bg-good{background:var(--good-bg);color:var(--good)}.bg-bad{background:var(--bad-bg);color:var(--bad)}.bg-warn{background:var(--warn-bg);color:var(--warn)}
   @media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.row2{grid-template-columns:1fr}}
+  /* --- gộp thêm: mô phỏng video + điều khiển tấn công --- */
+  #sim{width:100%;height:280px;display:block;border-radius:12px;background:radial-gradient(900px 280px at 50% 42%,var(--surface2),var(--bg))}
+  .simwrap{position:relative;padding:16px 18px;margin-bottom:16px}
+  .simbadge{position:absolute;top:26px;right:30px;font-size:.78rem;font-weight:700;padding:4px 12px;border-radius:40px;background:color-mix(in srgb,var(--surface) 82%,transparent);border:1px solid var(--border)}
+  .atk{padding:16px 18px;margin-bottom:16px}
+  .atk .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px}
+  .atk .tbtn{min-width:68px}
+  .atk .tbtn.sel{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+  .atk .go{background:var(--bad);border-color:var(--bad);color:#fff}
+  .atk .stop{border-color:var(--good);color:var(--good)}
+  .atk .fld{display:flex;flex-direction:column;gap:3px;font-size:.7rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .atk .fld input,.atk .fld select{width:94px}
+  .atk .note{font-size:.76rem;color:var(--muted);margin-top:10px;line-height:1.55}
+  .atk .msg{font-size:.82rem;color:var(--muted);font-weight:600}
 </style></head>
 <body><div class="wrap">
   <div class="top">
@@ -64,6 +78,31 @@
     <span class="mono sm" id="pos" style="margin-left:auto">—</span>
   </div>
 
+  <div class="atk panel" id="atkPanel" hidden>
+    <div class="hd"><h2>Điều khiển tấn công (trong Mininet cô lập)</h2><span class="msg" id="atkMsg"></span></div>
+    <div class="row" id="atkTypes">
+      <button class="tbtn sel" data-t="syn">SYN</button>
+      <button class="tbtn" data-t="ack">ACK</button>
+      <button class="tbtn" data-t="fin">FIN</button>
+      <button class="tbtn" data-t="rst">RST</button>
+      <button class="tbtn" data-t="udp">UDP</button>
+      <button class="tbtn" data-t="icmp">ICMP</button>
+      <button class="tbtn" data-t="http">HTTP</button>
+      <button class="tbtn" data-t="slow">Slow</button>
+    </div>
+    <div class="row">
+      <label class="fld">pps (L3/4)<input id="a_pps" type="number" value="2000" min="100" step="100"></label>
+      <label class="fld">UDP Mbps<input id="a_mbps" type="number" value="8" min="1"></label>
+      <label class="fld">HTTP/Slow kết nối<input id="a_conc" type="number" value="200" min="10" step="10"></label>
+      <label class="fld">Thời lượng (s)<input id="a_dur" type="number" value="120" min="5" step="5"></label>
+      <label class="fld">Nguồn<select id="a_tgt"><option value="all">a1+a2</option><option value="a1">a1</option><option value="a2">a2</option></select></label>
+      <label class="fld">Giả mạo IP<select id="a_spoof"><option value="0">không</option><option value="1">có</option></select></label>
+      <button class="go" id="a_go">▶ Tấn công</button>
+      <button class="stop" id="a_stop">■ Dừng</button>
+    </div>
+    <div class="note">Lệnh ghi ra <span class="mono">logs/attack_cmd.json</span>; tác tử a1/a2 chạy <span class="mono">attack_lab.py</span> trong Mininet cô lập, đích nội bộ <span class="mono" id="a_srv">10.0.0.100</span> — không ra mạng thật. Bật agent một lần: <span class="mono">a1 python3 traffic/attack_agent.py --id a1 --server 10.0.0.100 &amp;</span> (và a2).</div>
+  </div>
+
   <div class="grid">
     <div class="tile panel"><div class="lab">Phát hiện</div><div class="state bg-good" id="det">● —</div></div>
     <div class="tile panel"><div class="lab">Mức chặn</div><div class="big mono" id="lv">L0</div><div class="sm" id="lvTxt">—</div></div>
@@ -77,6 +116,12 @@
         <span><span class="swatch" style="background:var(--bad)"></span>syn_rate</span></div></div>
     <canvas id="chart" width="1120" height="200"></canvas>
     <input type="range" class="scrub" id="scrub" min="0" max="0" value="0" hidden>
+  </div>
+
+  <div class="simwrap panel">
+    <div class="hd"><h2>Mô phỏng trực quan luồng tấn công &amp; phòng thủ (topo Mininet)</h2></div>
+    <canvas id="sim" width="1120" height="280"></canvas>
+    <span class="simbadge" id="simBadge">—</span>
   </div>
 
   <div class="row2">
@@ -178,6 +223,7 @@ function render(L){
     wrap.innerHTML='<ul class="blist">'+(items.length?items.map(function(s){return '<li><span class="mono">'+s+'</span><span style="color:var('+(n>0?'--bad':'--warn')+');font-weight:700">'+(n>0?'chặn':'nghi ngờ, chưa chặn')+'</span></li>';}).join('')
       :'<li><span>Đang áp '+n+' luật chặn</span><span style="color:var(--bad);font-weight:700">'+n+'</span></li>')+'</ul>';
   } else wrap.innerHTML='<ul class="blist"><li class="empty">Chưa chặn nguồn nào</li></ul>';
+  simFromRow(L);
 }
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
 function draw(buf){
@@ -194,7 +240,91 @@ function draw(buf){
 }
 function fit(){cv.width=cv.getBoundingClientRect().width;cv.height=200;if(MODE==='replay')frame();}
 addEventListener('resize',fit);
-init();
+
+/* ===== Mô phỏng trực quan topo (gộp thêm) ===== */
+var SIM={attack:false,level:0,lsr:null,atk:0,legit:.3};
+var scv=$('sim'), sctx=scv.getContext('2d'), sN={}, parts=[], puffs=[], sW=0,sH=0;
+var NODE={a1:{k:'atk',lab:'Kẻ tấn công a1'},a2:{k:'atk',lab:'a2'},
+  users:{k:'user',lab:'Người dùng thật h1–h10'},sw:{k:'sw',lab:''},srv:{k:'srv',lab:'Website 10.0.0.100'}};
+function simFromRow(L){ if(!L)return; var pred=num(L.pred)||0;
+  SIM.attack=pred>0; SIM.level=Math.round(num(L.level)||0);
+  var lr=(L.lsr_recent==null||L.lsr_recent==='')?null:num(L.lsr_recent); SIM.lsr=lr;
+  SIM.atk=Math.min(1,(num(L.syn_rate)||0)/4000);
+  SIM.legit=Math.min(1,Math.max(0,((num(L.packet_rate)||0)-(num(L.syn_rate)||0)))/2500+.25); }
+function simLayout(){ var dpr=Math.min(2,window.devicePixelRatio||1);
+  var w=scv.getBoundingClientRect().width||1120,h=280; scv.width=w*dpr;scv.height=h*dpr;
+  sctx.setTransform(dpr,0,0,dpr,0,0); sW=w;sH=h;
+  sN={a1:{x:w*.11,y:h*.22},a2:{x:w*.11,y:h*.46},users:{x:w*.11,y:h*.8},sw:{x:w*.5,y:h*.5},srv:{x:w*.88,y:h*.5}}; }
+function spawn(kind){ var f=kind==='atk'?(Math.random()<.5?sN.a1:sN.a2):sN.users;
+  parts.push({fx:f.x,fy:f.y,kind:kind,stage:0,t:Math.random()*.1,jy:(Math.random()-.5)*14}); }
+function sStep(){ var sw=sN.sw,srv=sN.srv,mit=SIM.level>0;
+  if(SIM.attack){ if(Math.random()<SIM.atk*.9+.05)spawn('atk'); if(Math.random()<SIM.atk*.9+.05)spawn('atk'); }
+  if(Math.random()<SIM.legit*.7+.15)spawn('legit');
+  if(parts.length>240)parts.splice(0,parts.length-240);
+  for(var i=0;i<parts.length;i++){ var p=parts[i]; p.t+=p.kind==='atk'?.02:.016;
+    if(p.stage===0){ p.x=p.fx+(sw.x-p.fx)*p.t; p.y=p.fy+(sw.y-p.fy)*p.t+Math.sin(p.t*Math.PI)*p.jy;
+      if(p.t>=1){ if(p.kind==='atk'&&mit){p.dead=1;puffs.push({x:sw.x,y:sw.y,t:0});} else {p.stage=1;p.t=0;} } }
+    else { p.x=sw.x+(srv.x-sw.x)*p.t; p.y=sw.y+(srv.y-sw.y)*p.t; if(p.t>=1)p.dead=1; } }
+  parts=parts.filter(function(p){return !p.dead;});
+  for(var k=0;k<puffs.length;k++)puffs[k].t+=.06; puffs=puffs.filter(function(q){return q.t<1;}); }
+function rr(x,y,w,h,r){sctx.beginPath();sctx.moveTo(x+r,y);sctx.arcTo(x+w,y,x+w,y+h,r);sctx.arcTo(x+w,y+h,x,y+h,r);sctx.arcTo(x,y+h,x,y,r);sctx.arcTo(x,y,x+w,y,r);sctx.closePath();}
+function sNode(key){ var n=sN[key],meta=NODE[key],kind=meta.k;
+  var acc=css('--accent'),bad=css('--bad'),good=css('--good'),mut=css('--muted'),s2=css('--surface2'),bg=css('--bg');
+  sctx.save();
+  if(kind==='sw'){ var mit=SIM.level>0,c=mit?bad:acc; sctx.shadowColor=c;sctx.shadowBlur=mit?20:10;
+    sctx.fillStyle=s2;sctx.strokeStyle=c;sctx.lineWidth=2;rr(n.x-54,n.y-28,108,56,12);sctx.fill();sctx.stroke();
+    sctx.shadowBlur=0;sctx.fillStyle=c;sctx.font='bold 14px system-ui';sctx.textAlign='center';sctx.fillText('Switch P4',n.x,n.y-2);
+    sctx.fillStyle=mut;sctx.font='11px system-ui';sctx.fillText(mit?('CHẶN · L'+SIM.level):'đang lọc',n.x,n.y+14);
+  } else if(kind==='srv'){ var ow=SIM.attack&&SIM.level===0,c2=ow?bad:good; sctx.shadowColor=c2;sctx.shadowBlur=ow?22:12;
+    sctx.fillStyle=s2;sctx.strokeStyle=c2;sctx.lineWidth=2;rr(n.x-34,n.y-24,68,46,9);sctx.fill();sctx.stroke();
+    sctx.shadowBlur=0;sctx.fillStyle=c2;sctx.font='20px system-ui';sctx.textAlign='center';sctx.fillText(ow?'✕':'✓',n.x,n.y+3);
+  } else { var col=kind==='atk'?bad:good; sctx.shadowColor=col;sctx.shadowBlur=(kind==='atk'&&SIM.attack)?14:7;
+    sctx.fillStyle=col;sctx.beginPath();sctx.arc(n.x,n.y,12,0,7);sctx.fill();
+    sctx.shadowBlur=0;sctx.fillStyle=bg;sctx.font='12px system-ui';sctx.textAlign='center';sctx.fillText(kind==='atk'?'☠':'☺',n.x,n.y+4);}
+  sctx.shadowBlur=0;sctx.fillStyle=mut;sctx.font='11px system-ui';sctx.textAlign='center';
+  if(meta.lab) sctx.fillText(meta.lab,n.x, kind==='sw'?n.y+44:n.y+34);
+  sctx.restore(); }
+function sDraw(){ if(!sN.sw)return; sctx.clearRect(0,0,sW,sH);
+  sctx.strokeStyle=css('--grid');sctx.lineWidth=1.5;
+  ['a1','a2','users'].forEach(function(k){sctx.beginPath();sctx.moveTo(sN[k].x,sN[k].y);sctx.lineTo(sN.sw.x,sN.sw.y);sctx.stroke();});
+  sctx.beginPath();sctx.moveTo(sN.sw.x,sN.sw.y);sctx.lineTo(sN.srv.x,sN.srv.y);sctx.stroke();
+  var bad=css('--bad'),good=css('--good');
+  for(var i=0;i<parts.length;i++){var p=parts[i];sctx.beginPath();sctx.fillStyle=p.kind==='atk'?bad:good;
+    sctx.globalAlpha=p.kind==='atk'?.95:.8;sctx.arc(p.x,p.y,p.kind==='atk'?3.2:2.6,0,7);sctx.fill();}
+  sctx.globalAlpha=1;
+  for(var q=0;q<puffs.length;q++){sctx.strokeStyle=bad;sctx.globalAlpha=1-puffs[q].t;sctx.lineWidth=2;
+    sctx.beginPath();sctx.arc(puffs[q].x,puffs[q].y,6+puffs[q].t*16,0,7);sctx.stroke();}
+  sctx.globalAlpha=1; ['a1','a2','users','sw','srv'].forEach(sNode); }
+function simLoop(){ sStep(); sDraw();
+  var b=$('simBadge');
+  if(SIM.attack&&SIM.level>0){b.textContent='🛡 Đang chặn — website sống';b.style.color=css('--good');}
+  else if(SIM.attack){b.textContent='⚠ Chưa giảm thiểu — website quá tải';b.style.color=css('--bad');}
+  else{b.textContent='✓ Bình thường';b.style.color=css('--good');}
+  requestAnimationFrame(simLoop); }
+function simStart(){ simLayout(); addEventListener('resize',simLayout); requestAnimationFrame(simLoop); }
+
+/* ===== Điều khiển tấn công (chỉ hiện khi server bật --enable-attack) ===== */
+var selType='syn';
+function initAttack(){
+  fetch('/api/mode',{cache:'no-store'}).then(function(r){return r.json();}).then(function(m){
+    if(!m || !m.attack) return;
+    $('atkPanel').hidden=false; $('a_srv').textContent=m.server_ip||'10.0.0.100';
+    $('atkTypes').addEventListener('click',function(e){ var btn=e.target.closest('.tbtn'); if(!btn)return;
+      [].forEach.call(document.querySelectorAll('.tbtn'),function(x){x.classList.remove('sel');});
+      btn.classList.add('sel'); selType=btn.getAttribute('data-t'); });
+    $('a_go').onclick=function(){
+      var body={type:selType,pps:+$('a_pps').value,mbps:+$('a_mbps').value,conc:+$('a_conc').value,
+        duration:+$('a_dur').value,target:$('a_tgt').value,spoof:$('a_spoof').value==='1'};
+      fetch('/api/attack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+        .then(function(r){return r.json();}).then(function(d){
+          $('atkMsg').textContent=d.ok?('đã gửi: '+selType.toUpperCase()+' → '+body.target):('lỗi: '+(d.reason||'')); })
+        .catch(function(){$('atkMsg').textContent='lỗi mạng';}); };
+    $('a_stop').onclick=function(){ fetch('/api/stop',{method:'POST'})
+      .then(function(){$('atkMsg').textContent='đã gửi lệnh DỪNG';}); };
+  }).catch(function(){});
+}
+
+simStart(); initAttack(); init();
 
 </script>
 </body></html>
