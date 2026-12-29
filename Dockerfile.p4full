@@ -1,0 +1,47 @@
+# Dockerfile.p4full — Đóng gói TOÀN BỘ môi trường P4 (p4c + BMv2 + Mininet) vào 1 image
+# để mang lên server trường mà KHÔNG cần cài gì trên máy thật (an toàn, gỡ sạch).
+#
+# ⚠️ BUILD & TEST Ở NHÀ TRƯỚC (lần build đầu ~1–2h, image vài GB). Nếu build lỗi,
+#    dùng phương án máy ảo P4-tutorial (TH-B) thay thế.
+#
+# --- Ở NHÀ ---
+#   docker build -t p4ddos-full -f Dockerfile.p4full .
+#   docker save p4ddos-full -o p4ddos-full.tar        # chép .tar ra USB/scp
+#   # test thử:  docker run --privileged -it p4ddos-full bash  -> make build && make topo
+#
+# --- TRÊN SERVER TRƯỜNG (nếu có Docker) ---
+#   docker load -i p4ddos-full.tar
+#   docker run --privileged -it --name p4ddos -p 127.0.0.1:8080:8080 p4ddos-full bash
+#   # --privileged: cần cho Mininet tạo network namespace. -p chỉ mở ở localhost (an toàn).
+#   # Xem dashboard từ laptop:  ssh -L 8080:localhost:8080 user@IP_SERVER
+#   # Dọn sạch:  docker rm -f p4ddos  (và docker rmi p4ddos-full nếu muốn xoá hẳn)
+
+FROM ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive TZ=Asia/Bangkok
+
+# Công cụ cơ bản + công cụ sinh tấn công trong lab
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git sudo ca-certificates curl python3 python3-pip tmux \
+      hping3 iperf3 apache2-utils slowhttptest iproute2 net-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+# install-p4dev chạy dưới user thường có sudo (không chạy bằng root)
+RUN useradd -m -s /bin/bash p4 && echo "p4 ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/p4
+USER p4
+WORKDIR /home/p4
+
+# Cài toàn bộ P4: p4c, behavioral-model (BMv2), Mininet, PI... (lâu nhất)
+RUN git clone https://github.com/jafingerhut/p4-guide \
+ && ./p4-guide/bin/install-p4dev-v8.sh 2>&1 | tee /home/p4/install-p4dev.log
+ENV P4_UTILS=/home/p4/tutorials/utils
+
+# Mã nguồn đề tài (đổi sang bản mới nhất của nhóm khi build)
+RUN git clone https://github.com/Nntienquang/P4-SDN-DDOS
+WORKDIR /home/p4/P4-SDN-DDOS
+
+# Lưu ý: 4 file mới (dashboard.html, server.py, attack_lab.py, attack_agent.py)
+# nếu chưa push lên repo thì COPY vào lúc build, ví dụ:
+#   COPY monitor/server.py monitor/dashboard.html monitor/
+#   COPY traffic/attack_lab.py traffic/attack_agent.py traffic/
+
+CMD ["/bin/bash"]
