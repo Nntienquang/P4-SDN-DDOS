@@ -1,0 +1,8 @@
+# Slowloris (L7, băng thông thấp): giữ nhiều kết nối dở dang làm cạn slot server.
+name: S10_slowloris
+duration: 120
+probe_rate: 5
+phases:
+  - {kind: normal, start: 0,  end: 30,  hosts: [h1,h2,h3], clients: 3}
+  - {kind: slow,   start: 30, end: 90,  hosts: [a1,a2], conc: 300}
+  - {kind: normal, start: 30, end: 120, hosts: [h1,h2,h3], clients: 3}

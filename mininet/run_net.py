@@ -178,6 +178,10 @@ def run_scenario(net, scenario_path, seed=0, jitter=0.0, wait_detector=0.0):
             params["pps"] = _jitter(rng, ph.get("pps", 2000), jitter)
         elif kind == "udp":
             params["mbps"] = _jitter(rng, ph.get("mbps", 8), jitter)
+        elif kind in ("ack", "fin", "rst", "icmp"):
+            params["pps"] = _jitter(rng, ph.get("pps", 2000), jitter)
+        elif kind in ("http", "slow"):
+            params["conc"] = _jitter(rng, ph.get("conc", 200), jitter)
         rel_start = time.time() - t0
         print("  [t=%5.1f] pha %s trên %s (%.0fs) %s" % (rel_start, kind, hosts,
                                                          dur, params))
@@ -207,6 +211,19 @@ def run_scenario(net, scenario_path, seed=0, jitter=0.0, wait_detector=0.0):
                       "--mbps %d --duration %d --port 5201 %s>/tmp/%s.log 2>&1 &"
                       % (ROOT, srv_ip, params["mbps"], dur,
                          "--spoof " if ph.get("spoof") else "", hn))
+            elif kind in ("ack", "fin", "rst", "icmp"):
+                # ACK/FIN/RST flood (L4) va ICMP flood (L3) qua hping3, gioi han rate.
+                attack_ips.append(h.IP())
+                h.cmd("python3 %s/traffic/attack_lab.py --type %s --server %s "
+                      "--pps %d --duration %d %s>/tmp/%s.log 2>&1 &"
+                      % (ROOT, kind, srv_ip, params["pps"], dur,
+                         "--spoof " if ph.get("spoof") else "", hn))
+            elif kind in ("http", "slow"):
+                # Tan cong tang ung dung (L7): http flood (ab) / slowloris (slowhttptest).
+                attack_ips.append(h.IP())
+                h.cmd("python3 %s/traffic/attack_lab.py --type %s --server %s "
+                      "--conc %d --duration %d >/tmp/%s.log 2>&1 &"
+                      % (ROOT, kind, srv_ip, params["conc"], dur, hn))
         ground["phases"].append({"kind": kind, "start": ph["start"],
                                  "end": ph["end"], "hosts": hosts,
                                  "params": params, "spoof": bool(ph.get("spoof"))})
