@@ -153,7 +153,8 @@ Muốn dashboard có thêm loại khác (UDP, ACK, ICMP, HTTP, Slow...), phải 
 ```bash
 cd ~/P4-SDN-DDOS
 export P4_UTILS=$HOME/tutorials/utils
-make build                 # (nếu chưa build) biên dịch P4
+make build                 # (nếu chưa build) biên dịch P4 -> build/telemetry.json
+make topo                  # BẮT BUỘC: sinh mininet/topology.json (run_matrix cần file này)
 sudo env "PATH=$PATH" P4_UTILS="$P4_UTILS" python3 experiments/run_matrix.py \
     --scenarios S4 --baselines B0 B3 --seeds 99 --out results
 ```
