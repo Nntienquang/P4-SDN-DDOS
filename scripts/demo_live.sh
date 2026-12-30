@@ -14,7 +14,7 @@ pkill -9 -f "controller/detector.py" 2>/dev/null || true
 pkill -9 -f "mininet/run_net.py" 2>/dev/null || true
 sudo pkill -9 -f simple_switch 2>/dev/null || true
 sudo mn -c >/dev/null 2>&1 || true
-rm -f logs/net_ready logs/detector_ready logs/realtime.csv logs/attack_cmd.json 2>/dev/null || true
+rm -f logs/net_ready logs/detector_ready logs/realtime.csv logs/attack_cmd.json logs/defense_off 2>/dev/null || true
 mkdir -p logs
 
 echo "[live] Kiem tra Flask-WTF + gunicorn cho ROOT (srv trong Mininet chay bang root)..."

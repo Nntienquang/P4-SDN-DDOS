@@ -147,8 +147,9 @@ class H(BaseHTTPRequestHandler):
             if not p: self._json({"ok": False, "reason": "run không hợp lệ"}); return
             self._json({"ok": True, "rows": fill_lsr(read_csv_rows(p), os.path.join(os.path.dirname(p), "probe.csv"))})
         elif u.path == "/api/mode":
+            off = os.path.exists(os.path.join(os.path.dirname(HERE), "logs", "defense_off"))
             self._json({"live": bool(self.csv_path), "attack": bool(self.enable_attack and self.csv_path),
-                        "server_ip": self.server_ip})
+                        "server_ip": self.server_ip, "baseline": "b0" if off else "b3"})
         elif u.path == "/api/attack_state":
             self._json(LAST_CMD)
         elif u.path == "/api/packets":
@@ -181,6 +182,18 @@ class H(BaseHTTPRequestHandler):
             self._json({"ok": True, "cmd": cmd})
         elif u.path == "/api/stop":
             self._json({"ok": True, "cmd": write_attack_cmd({"type": "stop", "target": "all"})})
+        elif u.path == "/api/baseline":
+            m = str(body.get("mode", "")).lower()
+            off = os.path.join(os.path.dirname(HERE), "logs", "defense_off")
+            if m == "b0":
+                os.makedirs(os.path.dirname(off), exist_ok=True)
+                open(off, "w").write("1"); self._json({"ok": True, "baseline": "b0"})
+            elif m == "b3":
+                try: os.remove(off)
+                except OSError: pass
+                self._json({"ok": True, "baseline": "b3"})
+            else:
+                self._json({"ok": False, "reason": "mode phải là b0/b3"})
         else:
             self._json({"ok": False, "reason": "not found"})
     def log_message(self, *a): pass
