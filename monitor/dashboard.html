@@ -85,7 +85,12 @@
 
   <div class="atk panel" id="atkPanel" hidden>
     <div class="hd"><h2>Điều khiển tấn công (trong Mininet cô lập)</h2>
-      <label class="fld" style="margin-left:auto">Phòng thủ <select id="baseSel"><option value="b3">B3 — BẬT (hệ thống nhóm)</option><option value="b0">B0 — TẮT (không phòng thủ)</option></select></label>
+      <label class="fld" style="margin-left:auto">Phòng thủ <select id="baseSel">
+        <option value="b0">B0 — Không phòng thủ</option>
+        <option value="b1">B1 — Ngưỡng tĩnh + chặn thô</option>
+        <option value="b2">B2 — ML + chặn thô</option>
+        <option value="b3">B3 — ML + chặn mục tiêu (nhóm)</option>
+      </select></label>
       <span class="msg" id="atkMsg"></span></div>
     <div class="row" id="atkTypes">
       <button class="tbtn sel" data-t="syn">SYN</button>
@@ -360,7 +365,7 @@ function initAttack(){
     $('baseSel').onchange=function(){
       fetch('/api/baseline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:$('baseSel').value})})
         .then(function(r){return r.json();}).then(function(d){
-          $('atkMsg').textContent=d.ok?('phòng thủ: '+($('baseSel').value==='b3'?'B3 BẬT':'B0 TẮT')):('lỗi: '+(d.reason||'')); })
+          $('atkMsg').textContent=d.ok?('đổi phòng thủ → '+$('baseSel').value.toUpperCase()+' (controller khởi động lại ~10s…)'):('lỗi: '+(d.reason||'')); })
         .catch(function(){$('atkMsg').textContent='lỗi mạng';}); };
   }).catch(function(){});
 }

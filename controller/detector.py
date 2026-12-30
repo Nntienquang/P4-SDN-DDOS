@@ -210,22 +210,13 @@ def main():
             sus = F.suspect_ports(prates, protected=protected) if pred else []
             lsr = fb.recent_lsr(time.time()) if fb else None
             plan = {"level": 0, "mode": "none"}
-            # Cong tac phong thu tu dashboard: ton tai logs/defense_off => tam tat
-            # giam thieu (B0 live) nhung VAN phat hien + ghi log. Xoa file => bat lai (B3).
-            defense_off = os.path.exists(os.path.join(ROOT, "logs", "defense_off"))
             if mitig is not None:
-                if defense_off:
-                    try:
-                        mitig.apply_plan({"level": 0, "mode": "none"})   # go het rule
-                    except Exception:
-                        pass
-                else:
-                    plan = policy.update(pred, feat, sus, now=time.monotonic(), lsr=lsr)
-                    try:
-                        mitig.apply_plan(plan)
-                    except Exception as e:
-                        print("[detector] lỗi ghi rule (%s) -> dừng." % type(e).__name__)
-                        break
+                plan = policy.update(pred, feat, sus, now=time.monotonic(), lsr=lsr)
+                try:
+                    mitig.apply_plan(plan)
+                except Exception as e:
+                    print("[detector] lỗi ghi rule (%s) -> dừng." % type(e).__name__)
+                    break
 
             cpu = proc.cpu_percent() if proc else None
             elapsed = time.monotonic() - t0

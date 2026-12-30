@@ -38,19 +38,17 @@ sudo pkill -9 -f traffic/pkt_tap.py 2>/dev/null || true
 command -v tcpdump >/dev/null 2>&1 || sudo apt-get install -y tcpdump >/tmp/live_tcpdump.log 2>&1
 sudo nohup python3 traffic/pkt_tap.py --iface s1-eth1 --out logs/packets.json > /tmp/live_pkt.log 2>&1 &
 
-echo "[live] Khoi dong CONTROLLER B3 (phat hien + chan co muc tieu + phan hoi LSR)..."
-# Co retry: detector hay bi segfault do RAM luc load model -> thu lai toi khi detector_ready.
-for c in $(seq 1 15); do
-    pkill -9 -f controller/detector.py 2>/dev/null; sleep 1
-    sudo env "PATH=$PATH" P4_UTILS="$P4_UTILS" \
-        nohup python3 controller/detector.py --p4info "$P4I" --bmv2 "$BM" \
-        --model models/rf.pkl --mitigation targeted --feedback --out logs/realtime.csv \
-        > /tmp/live_ctrl.log 2>&1 &
-    for i in $(seq 1 6); do [ -f logs/detector_ready ] && break; sleep 1; done
-    [ -f logs/detector_ready ] && { echo "[live] controller OK (lan $c)"; break; }
-    echo "[live] controller crash (RAM), thu lai $c"
-done
-[ -f logs/detector_ready ] || echo "[!] controller chua len sau nhieu lan - xem /tmp/live_ctrl.log"
+echo "[live] Khoi dong SUPERVISOR controller (mac dinh B3; doi B0-B3 tu dashboard)..."
+# Supervisor tu khoi dong detector theo baseline chon tren dashboard (co retry RAM).
+sudo pkill -9 -f controller/controller_supervisor.py 2>/dev/null || true
+sudo pkill -9 -f controller/detector.py 2>/dev/null || true
+rm -f logs/baseline_cmd 2>/dev/null || true
+sudo env "PATH=$PATH" P4_UTILS="$P4_UTILS" \
+    nohup python3 controller/controller_supervisor.py --p4info "$P4I" --bmv2 "$BM" --initial b3 \
+    > /tmp/live_sup.log 2>&1 &
+for i in $(seq 1 60); do [ -f logs/detector_ready ] && break; sleep 1; done
+[ -f logs/detector_ready ] && echo "[live] controller (B3) OK" \
+    || echo "[!] controller chua len - xem /tmp/live_sup.log va /tmp/live_ctrl.log"
 
 echo "[live] Khoi dong GATEWAY web qua switch (cong 8088)..."
 sudo nohup python3 monitor/victim_gateway.py --port 8088 > /tmp/live_gw.log 2>&1 &

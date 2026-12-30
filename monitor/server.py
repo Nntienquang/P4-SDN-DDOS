@@ -116,6 +116,16 @@ def safe_run_csv(data_dir, name):
         return None
     return p if os.path.exists(p) else None
 
+def read_baseline():
+    """Doc baseline hien tai (b0/b1/b2/b3) tu logs/baseline_cmd; mac dinh b3."""
+    cf = os.path.join(os.path.dirname(HERE), "logs", "baseline_cmd")
+    try:
+        bl = open(cf).read().strip().lower()
+        return bl if bl in ("b0", "b1", "b2", "b3") else "b3"
+    except OSError:
+        return "b3"
+
+
 def read_packets():
     """Doc logs/packets.json do traffic/pkt_tap.py ghi (goi tin that tu tcpdump)."""
     p = os.path.join(os.path.dirname(HERE), "logs", "packets.json")
@@ -147,9 +157,8 @@ class H(BaseHTTPRequestHandler):
             if not p: self._json({"ok": False, "reason": "run không hợp lệ"}); return
             self._json({"ok": True, "rows": fill_lsr(read_csv_rows(p), os.path.join(os.path.dirname(p), "probe.csv"))})
         elif u.path == "/api/mode":
-            off = os.path.exists(os.path.join(os.path.dirname(HERE), "logs", "defense_off"))
             self._json({"live": bool(self.csv_path), "attack": bool(self.enable_attack and self.csv_path),
-                        "server_ip": self.server_ip, "baseline": "b0" if off else "b3"})
+                        "server_ip": self.server_ip, "baseline": read_baseline()})
         elif u.path == "/api/attack_state":
             self._json(LAST_CMD)
         elif u.path == "/api/packets":
@@ -184,16 +193,13 @@ class H(BaseHTTPRequestHandler):
             self._json({"ok": True, "cmd": write_attack_cmd({"type": "stop", "target": "all"})})
         elif u.path == "/api/baseline":
             m = str(body.get("mode", "")).lower()
-            off = os.path.join(os.path.dirname(HERE), "logs", "defense_off")
-            if m == "b0":
-                os.makedirs(os.path.dirname(off), exist_ok=True)
-                open(off, "w").write("1"); self._json({"ok": True, "baseline": "b0"})
-            elif m == "b3":
-                try: os.remove(off)
-                except OSError: pass
-                self._json({"ok": True, "baseline": "b3"})
+            if m in ("b0", "b1", "b2", "b3"):
+                cf = os.path.join(os.path.dirname(HERE), "logs", "baseline_cmd")
+                os.makedirs(os.path.dirname(cf), exist_ok=True)
+                open(cf, "w").write(m)
+                self._json({"ok": True, "baseline": m})
             else:
-                self._json({"ok": False, "reason": "mode phải là b0/b3"})
+                self._json({"ok": False, "reason": "mode phải là b0/b1/b2/b3"})
         else:
             self._json({"ok": False, "reason": "not found"})
     def log_message(self, *a): pass
