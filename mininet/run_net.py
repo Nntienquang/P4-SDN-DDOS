@@ -236,6 +236,46 @@ def run_scenario(net, scenario_path, seed=0, jitter=0.0, wait_detector=0.0):
     print("[scenario:%s] xong -> logs/ground_truth.json" % name)
 
 
+def run_live_demo(net):
+    """Demo trực tiếp: start tác tử tấn công (a1/a2) + probe đo LSR + legit nền nhẹ,
+    rồi GIỮ Mininet sống để điều khiển tấn công từ dashboard (--enable-attack).
+    Dừng bằng Ctrl+C."""
+    LONG = 36000
+    srv_ip = net.get("srv").IP()
+    # tác tử tấn công: đọc logs/attack_cmd.json do dashboard ghi
+    for aid in ("a1", "a2"):
+        try:
+            h = net.get(aid)
+        except Exception:
+            continue
+        h.cmd("python3 %s/traffic/attack_agent.py --id %s --server %s "
+              ">/tmp/agent_%s.log 2>&1 &" % (ROOT, aid, srv_ip, aid))
+    # probe đo LSR (ghi logs/probe.csv cho controller --feedback đọc)
+    net.get("probe").cmd(
+        "python3 %s/traffic/probe_client.py --server %s --rate 5 --duration %d "
+        "--out logs/probe.csv >/tmp/probe.log 2>&1 &" % (ROOT, srv_ip, LONG))
+    # legit nền nhẹ để có lưu lượng người thật
+    for hn in ("h1", "h2", "h3"):
+        try:
+            net.get(hn).cmd(
+                "python3 %s/traffic/legit.py --mode normal --server %s --duration %d "
+                "--clients 3 >/tmp/legit_%s.log 2>&1 &" % (ROOT, srv_ip, LONG, hn))
+        except Exception:
+            pass
+    with open("logs/net_ready", "w") as f:
+        f.write("1")
+    print("\n== LIVE DEMO sẵn sàng ==")
+    print("  - Tác tử tấn công đang chạy trên a1,a2 (chờ lệnh từ dashboard).")
+    print("  - Probe + legit nền đang chạy; web victim trên srv:80.")
+    print("  - Terminal khác: controller (detector.py) + victim_gateway + dashboard --enable-attack.")
+    print("  - Ctrl+C để dừng.\n")
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        print("[live-demo] dừng.")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--p4info", required=True)
@@ -247,6 +287,9 @@ def main():
                     help="biến thiên cường độ theo seed, vd 0.3 = ±30%%")
     ap.add_argument("--wait-detector", type=float, default=0.0,
                     help="chờ detector sẵn sàng (giây) trước khi bơm traffic")
+    ap.add_argument("--live-demo", action="store_true",
+                    help="demo trực tiếp: start tác tử tấn công + probe + legit nền "
+                         "rồi GIỮ net sống (dashboard --enable-attack điều khiển tấn công)")
     args = ap.parse_args()
     os.makedirs("logs", exist_ok=True)
     for fn in ("logs/ground_truth.json", "logs/probe.csv", "logs/net_ready"):
@@ -257,7 +300,9 @@ def main():
     program_switch(args.p4info, args.bmv2, args.runtime)
     start_server(net)
 
-    if args.scenario:
+    if args.live_demo:
+        run_live_demo(net)
+    elif args.scenario:
         try:
             run_scenario(net, args.scenario, seed=args.seed, jitter=args.jitter,
                          wait_detector=args.wait_detector)
