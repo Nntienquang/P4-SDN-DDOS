@@ -101,9 +101,13 @@ def start_server(net):
         # để không đổi file của repo. KHÔNG dùng cho số liệu báo cáo: trang nặng
         # hơn trang tĩnh ~1KB mà model được train.
         srv.cmd("mkdir -p /tmp/lab_victim && cp %s/victim-web/victim.db /tmp/lab_victim/" % ROOT)
-        srv.cmd("cd %s/victim-web && HOST=0.0.0.0 PORT=80 LOG_FILE= "
-                "DATABASE_PATH=/tmp/lab_victim/victim.db PYTHONDONTWRITEBYTECODE=1 "
-                "python3 app.py >/tmp/srv.log 2>&1 &" % ROOT)
+        # Phuc vu bang gunicorn (nhieu worker -> khoe hon Flask dev server 1 luong,
+        # de khi defense chan tan cong thi web van phuc vu nguoi that -> chung minh
+        # tinh san sang). Neu khong co gunicorn thi fallback ve python3 app.py.
+        srv.cmd("cd %s/victim-web && DATABASE_PATH=/tmp/lab_victim/victim.db LOG_FILE= "
+                "PYTHONDONTWRITEBYTECODE=1 SESSION_COOKIE_SECURE=False "
+                "sh -c 'gunicorn -w 4 --threads 4 -b 0.0.0.0:80 --timeout 30 app:app "
+                "|| HOST=0.0.0.0 PORT=80 python3 app.py' >/tmp/srv.log 2>&1 &" % ROOT)
         srv.cmd("cd %s" % ROOT)
         time.sleep(2)
     else:
