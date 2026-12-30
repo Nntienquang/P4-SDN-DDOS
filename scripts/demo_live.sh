@@ -16,6 +16,10 @@ sudo mn -c >/dev/null 2>&1 || true
 rm -f logs/net_ready logs/detector_ready logs/realtime.csv logs/attack_cmd.json 2>/dev/null || true
 mkdir -p logs
 
+echo "[live] Kiem tra Flask-WTF cho ROOT (srv trong Mininet chay bang root)..."
+sudo python3 -c "import flask_wtf, dotenv" 2>/dev/null || \
+    sudo pip install Flask-WTF python-dotenv --break-system-packages >/tmp/live_pip.log 2>&1
+
 echo "[live] Build P4 + topo (co retry neu RAM loi)..."
 for i in $(seq 1 12); do make build >/tmp/live_build.log 2>&1 && break; sleep 1; done
 make topo >/tmp/live_topo.log 2>&1 || { echo "[!] make topo loi - xem /tmp/live_topo.log"; exit 1; }
