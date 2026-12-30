@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # demo_live_stop.sh — Dung demo live (dashboard, gateway, controller, testbed) + don Mininet.
 pkill -9 -f "monitor/server.py" 2>/dev/null && echo "[live] da dung dashboard" || true
+sudo pkill -9 -f "traffic/pkt_tap.py" 2>/dev/null || true
 pkill -9 -f "monitor/victim_gateway.py" 2>/dev/null && echo "[live] da dung gateway" || true
 pkill -9 -f "controller/detector.py" 2>/dev/null && echo "[live] da dung controller" || true
 pkill -9 -f "mininet/run_net.py" 2>/dev/null && echo "[live] da dung testbed" || true

@@ -33,6 +33,11 @@ for i in $(seq 1 90); do [ -f logs/net_ready ] && break; sleep 1; done
 [ -f logs/net_ready ] || { echo "[!] Testbed chua len (xem /tmp/live_net.log). Thu lai, hoac dung demo_start.sh (replay)."; exit 1; }
 echo "[live] Testbed OK."
 
+echo "[live] Bat goi tin cho dashboard (tcpdump tren s1-eth1 = cong toi web victim)..."
+sudo pkill -9 -f traffic/pkt_tap.py 2>/dev/null || true
+command -v tcpdump >/dev/null 2>&1 || sudo apt-get install -y tcpdump >/tmp/live_tcpdump.log 2>&1
+sudo nohup python3 traffic/pkt_tap.py --iface s1-eth1 --out logs/packets.json > /tmp/live_pkt.log 2>&1 &
+
 echo "[live] Khoi dong CONTROLLER B3 (phat hien + chan co muc tieu + phan hoi LSR)..."
 # Co retry: detector hay bi segfault do RAM luc load model -> thu lai toi khi detector_ready.
 for c in $(seq 1 15); do

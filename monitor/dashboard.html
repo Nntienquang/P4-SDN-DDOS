@@ -61,6 +61,11 @@
   .atk .fld input,.atk .fld select{width:94px}
   .atk .note{font-size:.76rem;color:var(--muted);margin-top:10px;line-height:1.55}
   .atk .msg{font-size:.82rem;color:var(--muted);font-weight:600}
+.pkttbl{width:100%;border-collapse:collapse;font-size:12px}
+.pkttbl th,.pkttbl td{text-align:left;padding:3px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.pkttbl th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--surface)}
+.pkttbl tr.pk-atk td{color:var(--bad)}
+.pkttbl td.empty{color:var(--muted);text-align:center}
 </style></head>
 <body><div class="wrap">
   <div class="top">
@@ -124,6 +129,15 @@
     <span class="simbadge" id="simBadge">—</span>
   </div>
 
+  <div class="simwrap panel">
+    <div class="hd"><h2>Gói tin trực tiếp qua switch (tcpdump) <span class="sm mono" id="pktIface"></span></h2></div>
+    <div id="pktWrap" style="max-height:260px;overflow:auto">
+      <table class="pkttbl"><thead><tr>
+        <th>Thời gian</th><th>Nguồn</th><th>Đích</th><th>Giao thức</th><th>Cờ / Thông tin</th><th>Bytes</th>
+      </tr></thead><tbody id="pktBody"><tr><td colspan="6" class="empty">— chỉ có ở chế độ trực tiếp (khi pkt_tap đang chạy)</td></tr></tbody></table>
+    </div>
+  </div>
+
   <div class="row2">
     <div class="pad panel"><div class="lab">Website được bảo vệ</div>
       <div class="browser"><div class="bchrome">● ● ●&nbsp; http://10.0.0.100 — Đăng ký học</div>
@@ -154,7 +168,7 @@ async function init(){
 /* ---------- REPLAY ---------- */
 function labelAttack(s){return ({S1:'nền',S2:'Flash Crowd',S3:'SYN flood',S3S:'SYN giả mạo',S4:'UDP flood',S5:'Flash+DDoS',S6:'tải tăng'})[s]||'';}
 function setupReplay(runs){
-  MODE='replay'; $('ctl').hidden=false; $('scrub').hidden=false;
+  MODE='replay'; $('ctl').hidden=false; $('scrub').hidden=false; stopPkts();
   setConn(true,'Phát lại dữ liệu đã ghi');
   var sel=$('runSel');
   sel.innerHTML=runs.map(function(r){
@@ -186,6 +200,25 @@ function frame(){
 }
 
 /* ---------- LIVE ---------- */
+var pktTimer=null;
+function pktEsc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+function pktTime(t){var d=new Date(t*1000);var ms=String(Math.floor((t%1)*1000)).padStart(3,'0');return d.toLocaleTimeString('vi-VN',{hour12:false})+'.'+ms;}
+function renderPkts(d){
+  var body=$('pktBody'); var ps=(d&&d.pkts)||[];
+  if(d&&d.iface)$('pktIface').textContent='('+d.iface+')';
+  if(!ps.length){ body.innerHTML='<tr><td colspan="6" class="empty">— chưa có gói (bật pkt_tap / chế độ trực tiếp)</td></tr>'; return; }
+  var rows=ps.slice(-80).reverse(), h='';
+  for(var i=0;i<rows.length;i++){ var p=rows[i];
+    var atk=(p.info==='[S]')||p.proto==='UDP'||p.proto==='ICMP';
+    h+='<tr class="'+(atk?'pk-atk':'')+'"><td class="mono">'+pktTime(p.t)+'</td><td class="mono">'+pktEsc(p.src)+'</td><td class="mono">'+pktEsc(p.dst)+'</td><td>'+p.proto+'</td><td class="mono">'+pktEsc(p.info||'')+'</td><td class="mono">'+p.len+'</td></tr>';
+  }
+  body.innerHTML=h;
+}
+function startPkts(){ if(pktTimer)clearInterval(pktTimer);
+  function f(){ fetch('/api/packets',{cache:'no-store'}).then(function(r){return r.json();}).then(renderPkts).catch(function(){}); }
+  f(); pktTimer=setInterval(f,1200);
+}
+function stopPkts(){ if(pktTimer){clearInterval(pktTimer);pktTimer=null;} }
 function startLive(){
   MODE='live'; $('ctl').hidden=true; $('scrub').hidden=true; $('sub').textContent='Trực tiếp từ controller — logs/realtime.csv';
   async function poll(){
@@ -194,7 +227,7 @@ function startLive(){
       render(d.latest); draw(d.rows);
     }catch(e){ setConn(false,'Mất kết nối'); }
   }
-  poll(); liveTimer=setInterval(poll,1000);
+  poll(); liveTimer=setInterval(poll,1000); startPkts();
 }
 
 /* ---------- shared render ---------- */

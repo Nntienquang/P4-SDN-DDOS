@@ -116,6 +116,16 @@ def safe_run_csv(data_dir, name):
         return None
     return p if os.path.exists(p) else None
 
+def read_packets():
+    """Doc logs/packets.json do traffic/pkt_tap.py ghi (goi tin that tu tcpdump)."""
+    p = os.path.join(os.path.dirname(HERE), "logs", "packets.json")
+    try:
+        with open(p) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"iface": None, "pkts": []}
+
+
 class H(BaseHTTPRequestHandler):
     csv_path = None
     data_dir = None
@@ -141,6 +151,8 @@ class H(BaseHTTPRequestHandler):
                         "server_ip": self.server_ip})
         elif u.path == "/api/attack_state":
             self._json(LAST_CMD)
+        elif u.path == "/api/packets":
+            self._json(read_packets())
         elif u.path in ("/", "/index.html", "/dashboard"):
             try:
                 with open(os.path.join(HERE, "dashboard.html"), "rb") as f:
