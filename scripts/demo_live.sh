@@ -29,11 +29,18 @@ for i in $(seq 1 90); do [ -f logs/net_ready ] && break; sleep 1; done
 echo "[live] Testbed OK."
 
 echo "[live] Khoi dong CONTROLLER B3 (phat hien + chan co muc tieu + phan hoi LSR)..."
-sudo env "PATH=$PATH" P4_UTILS="$P4_UTILS" \
-    nohup python3 controller/detector.py --p4info "$P4I" --bmv2 "$BM" \
-    --model models/rf.pkl --mitigation targeted --feedback --out logs/realtime.csv \
-    > /tmp/live_ctrl.log 2>&1 &
-for i in $(seq 1 30); do [ -f logs/detector_ready ] && break; sleep 1; done
+# Co retry: detector hay bi segfault do RAM luc load model -> thu lai toi khi detector_ready.
+for c in $(seq 1 15); do
+    pkill -9 -f controller/detector.py 2>/dev/null; sleep 1
+    sudo env "PATH=$PATH" P4_UTILS="$P4_UTILS" \
+        nohup python3 controller/detector.py --p4info "$P4I" --bmv2 "$BM" \
+        --model models/rf.pkl --mitigation targeted --feedback --out logs/realtime.csv \
+        > /tmp/live_ctrl.log 2>&1 &
+    for i in $(seq 1 6); do [ -f logs/detector_ready ] && break; sleep 1; done
+    [ -f logs/detector_ready ] && { echo "[live] controller OK (lan $c)"; break; }
+    echo "[live] controller crash (RAM), thu lai $c"
+done
+[ -f logs/detector_ready ] || echo "[!] controller chua len sau nhieu lan - xem /tmp/live_ctrl.log"
 
 echo "[live] Khoi dong GATEWAY web qua switch (cong 8088)..."
 sudo nohup python3 monitor/victim_gateway.py --port 8088 > /tmp/live_gw.log 2>&1 &
