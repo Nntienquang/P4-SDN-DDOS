@@ -73,12 +73,15 @@ def main():
     global ARGS
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8088)
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="dia chi bind. Mac dinh 127.0.0.1 (chi tunnel). "
+                         "De ca nhom Tailscale vao thang: dung IP Tailscale cua server, vd 100.106.11.122")
     ap.add_argument("--server", default="10.0.0.100")
     ap.add_argument("--timeout", type=float, default=5.0)
     ap.add_argument("--pid", type=int, default=None, help="PID của namespace (mặc định: host probe)")
     ARGS = ap.parse_args()
-    print("[gateway] http://127.0.0.1:%d -> probe -> switch -> %s:80" % (ARGS.port, ARGS.server), flush=True)
-    Server(("127.0.0.1", ARGS.port), Handler).serve_forever()
+    print("[gateway] http://%s:%d -> probe -> switch -> %s:80" % (ARGS.host, ARGS.port, ARGS.server), flush=True)
+    Server((ARGS.host, ARGS.port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
